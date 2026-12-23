@@ -142,7 +142,7 @@ def relative_rank(square: int, color: chess.Color) -> int:
 
 def is_endgame(board: chess.Board) -> bool:
     """Fundlojë: s'ka mbretëresha, ose secila anë me mbretëresha
-    ka të shumtën një figurë të lehtë (kale/oficer) dhe asnjë top."""
+    ka të shumtën një figurë të lehtë (kalë/oficer) dhe asnjë top."""
     for color in chess.COLORS:
         if board.pieces(chess.QUEEN, color):
             minors = len(board.pieces(chess.KNIGHT, color)) + len(board.pieces(chess.BISHOP, color))

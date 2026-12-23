@@ -99,10 +99,14 @@ def run_scenario(name: str, fen: str, max_depth: int) -> list:
                   f"{format_pv(board, result.principal_variation)}")
 
         # Alpha-Beta duhet të ruajë rezultatin optimal të MiniMax.
+        # Kontroll i qartë (jo assert), që të mos çaktivizohet me "python -O".
         mm, ab = pair["MiniMax"], pair["Alpha-Beta"]
-        assert mm.score == ab.score, f"Vlerat ndryshojnë në thellësinë {depth}"
-        assert mm.best_move == ab.best_move, f"Lëvizjet ndryshojnë në thellësinë {depth}"
-        assert mm.principal_variation == ab.principal_variation, f"PV ndryshon në thellësinë {depth}"
+        if mm.score != ab.score:
+            raise RuntimeError(f"Vlerat ndryshojnë në thellësinë {depth}")
+        if mm.best_move != ab.best_move:
+            raise RuntimeError(f"Lëvizjet ndryshojnë në thellësinë {depth}")
+        if mm.principal_variation != ab.principal_variation:
+            raise RuntimeError(f"PV ndryshon në thellësinë {depth}")
     print("\n[OK] Në çdo thellësi MiniMax dhe Alpha-Beta dhanë të njëjtën vlerë, lëvizje dhe PV.\n")
     return results
 
