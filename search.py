@@ -12,8 +12,10 @@ japin saktësisht të njëjtin rezultat. I vetmi ndryshim është numri i
 nyjeve që vizitojnë.
 """
 
+import gc
+import statistics
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Optional
 
 import chess
@@ -22,6 +24,7 @@ from evaluation import PIECE_VALUES, evaluate
 
 MATE_SCORE = 100_000   # vlera e matit; i zbritet "ply" që mati më i shpejtë të preferohet
 INFINITY = 1_000_000
+ALGORITHMS = ("MiniMax", "Alpha-Beta")
 
 
 @dataclass
@@ -32,7 +35,16 @@ class SearchResult:
     best_move: Optional[chess.Move]  # None vetëm nëse pozicioni është mat/pat
     principal_variation: list        # lëvizjet e linjës më të mirë
     nodes: int
-    time_ms: float
+    time_ms: float                   # mediana e kohëve të matura
+    time_runs: list = field(default_factory=list)  # të gjitha kohët e matura (ms)
+
+    @property
+    def time_min_ms(self) -> float:
+        return min(self.time_runs) if self.time_runs else self.time_ms
+
+    @property
+    def time_max_ms(self) -> float:
+        return max(self.time_runs) if self.time_runs else self.time_ms
 
 
 def order_moves(board: chess.Board) -> list:
@@ -149,18 +161,25 @@ def search(board: chess.Board, depth: int, algorithm: str) -> SearchResult:
     algorithm: "MiniMax" ose "Alpha-Beta"."""
     if depth < 1:
         raise ValueError("Thellësia e kërkimit duhet të jetë të paktën 1")
+    if algorithm not in ALGORITHMS:
+        raise ValueError(f"Algoritëm i panjohur: {algorithm}")
 
     board = board.copy()
     searcher = Searcher()
 
-    start = time.perf_counter()
-    if algorithm == "MiniMax":
-        score, pv = searcher.minimax(board, depth)
-    elif algorithm == "Alpha-Beta":
-        score, pv = searcher.alphabeta(board, depth, -INFINITY, INFINITY)
-    else:
-        raise ValueError(f"Algoritëm i panjohur: {algorithm}")
-    elapsed_ms = (time.perf_counter() - start) * 1000
+    # Garbage collector-i çaktivizohet gjatë matjes që të mos shtojë zhurmë në kohë.
+    gc_was_enabled = gc.isenabled()
+    gc.disable()
+    try:
+        start = time.perf_counter()
+        if algorithm == "MiniMax":
+            score, pv = searcher.minimax(board, depth)
+        else:
+            score, pv = searcher.alphabeta(board, depth, -INFINITY, INFINITY)
+        elapsed_ms = (time.perf_counter() - start) * 1000
+    finally:
+        if gc_was_enabled:
+            gc.enable()
 
     return SearchResult(
         algorithm=algorithm,
@@ -170,4 +189,30 @@ def search(board: chess.Board, depth: int, algorithm: str) -> SearchResult:
         principal_variation=pv,
         nodes=searcher.nodes,
         time_ms=elapsed_ms,
+        time_runs=[elapsed_ms],
     )
+
+
+def benchmark(board: chess.Board, depth: int, algorithm: str, repeats: int = 3,
+              min_total_ms: float = 500.0, max_runs: int = 25) -> SearchResult:
+    """Përsërit kërkimin dhe kthen medianën e kohëve.
+
+    Kërkimi përsëritet të paktën `repeats` herë. Kërkimet e shpejta përsëriten
+    derisa koha totale të arrijë `min_total_ms` (por jo më shumë se `max_runs`
+    herë), sepse kohët e vogla janë më të ndjeshme ndaj zhurmës së sistemit.
+    Te kërkimet e shpejta ekzekutimi i parë është vetëm ngrohje (cache, alokime)
+    dhe nuk numërohet. Nyjet, vlera dhe PV duhet të jenë identike në çdo përsëritje."""
+    if repeats < 1:
+        raise ValueError("repeats duhet të jetë të paktën 1")
+
+    first = search(board, depth, algorithm)
+    times = [] if first.time_ms < min_total_ms else [first.time_ms]   # ngrohja nuk numërohet
+    while len(times) < repeats or (sum(times) < min_total_ms and len(times) < max_runs):
+        run = search(board, depth, algorithm)
+        if (run.nodes, run.score, run.principal_variation) != (first.nodes, first.score, first.principal_variation):
+            raise RuntimeError("Kërkimi nuk është determinist")
+        times.append(run.time_ms)
+
+    first.time_runs = times
+    first.time_ms = statistics.median(times)
+    return first

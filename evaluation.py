@@ -7,6 +7,9 @@ Vlera kthehet gjithmonë nga këndvështrimi i të Bardhit, në centipawn
     < 0  -> avantazh për të Ziun
 
 Vlerësimi = materiali + pozicioni i figurave + siguria e mbretit + avantazhi pozicional
+
+Konstantet janë vlera standarde të njohura nga programet e shahut
+(p.sh. tabelat "Simplified Evaluation Function"), të përshtatura pak.
 """
 
 import chess
@@ -117,9 +120,10 @@ PIECE_TABLES = {
 # ---------------------------------------------------------------------------
 # Peshat e termave të tjerë (në centipawn)
 # ---------------------------------------------------------------------------
-PAWN_SHIELD_BONUS = 10          # për çdo ushtar që mbron mbretin
+PAWN_SHIELD_BONUS = 10          # për çdo ushtar që mbron mbretin (vetëm në mesloje)
 KING_ZONE_ATTACK_PENALTY = 10   # për çdo kuti rreth mbretit të sulmuar nga kundërshtari
 MOBILITY_WEIGHT = 2             # për çdo kuti ku mund të lëvizë një figurë
+TEMPO_BONUS = 10                # për lojtarin që është në radhë
 DOUBLED_PAWN_PENALTY = 15
 ISOLATED_PAWN_PENALTY = 15
 PASSED_PAWN_BONUS = [0, 10, 15, 25, 40, 60, 90, 0]  # sipas rangut të avancuar (0..7)
@@ -176,7 +180,8 @@ def piece_square_score(board: chess.Board) -> int:
 
 def king_safety_for(board: chess.Board, color: chess.Color) -> int:
     """Siguria e mbretit të një ngjyre:
-    + mburoja e ushtarëve para mbretit
+    + mburoja e ushtarëve para mbretit (vetëm në mesloje: në fundlojë mbreti
+      duhet të dalë në qendër, siç e shpërblen KING_ENDGAME_TABLE)
     - kutitë rreth mbretit që i sulmon kundërshtari"""
     king = board.king(color)
     if king is None:
@@ -188,11 +193,12 @@ def king_safety_for(board: chess.Board, color: chess.Color) -> int:
     forward = 1 if color == chess.WHITE else -1
 
     # Mburoja: ushtarët e vet 1-2 rreshta para mbretit, në kolonat fqinje.
-    for file in range(max(0, king_file - 1), min(7, king_file + 1) + 1):
-        for step in (1, 2):
-            rank = king_rank + forward * step
-            if 0 <= rank <= 7 and board.piece_at(chess.square(file, rank)) == chess.Piece(chess.PAWN, color):
-                score += PAWN_SHIELD_BONUS
+    if not is_endgame(board):
+        for file in range(max(0, king_file - 1), min(7, king_file + 1) + 1):
+            for step in (1, 2):
+                rank = king_rank + forward * step
+                if 0 <= rank <= 7 and board.piece_at(chess.square(file, rank)) == chess.Piece(chess.PAWN, color):
+                    score += PAWN_SHIELD_BONUS
 
     # Zona e mbretit: kutitë fqinje të sulmuara nga kundërshtari.
     for square in chess.SquareSet(chess.BB_KING_ATTACKS[king]):
@@ -213,10 +219,11 @@ def positional_for(board: chess.Board, color: chess.Color) -> int:
     score = 0
 
     # Lëvizshmëria: kutitë ku mund të shkojë çdo figurë (përveç ushtarëve dhe mbretit).
+    # Një figurë e lidhur (pinned) te mbreti mund të lëvizë vetëm përgjatë vijës së lidhjes.
     own_pieces = board.occupied_co[color]
     for piece_type in (chess.KNIGHT, chess.BISHOP, chess.ROOK, chess.QUEEN):
         for square in board.pieces(piece_type, color):
-            reachable = board.attacks_mask(square) & ~own_pieces
+            reachable = board.attacks_mask(square) & ~own_pieces & board.pin_mask(color, square)
             score += MOBILITY_WEIGHT * chess.popcount(reachable)
 
     # Struktura e ushtarëve.
@@ -251,8 +258,10 @@ def is_passed_pawn(square: int, color: chess.Color, enemy_pawns: chess.SquareSet
 
 
 def positional_score(board: chess.Board) -> int:
-    """4. Avantazhi pozicional i secilit lojtar."""
-    return positional_for(board, chess.WHITE) - positional_for(board, chess.BLACK)
+    """4. Avantazhi pozicional i secilit lojtar, plus një bonus i vogël
+    (tempo) për lojtarin që është në radhë."""
+    tempo = TEMPO_BONUS if board.turn == chess.WHITE else -TEMPO_BONUS
+    return positional_for(board, chess.WHITE) - positional_for(board, chess.BLACK) + tempo
 
 
 # ---------------------------------------------------------------------------
