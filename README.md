@@ -182,11 +182,29 @@ mbivendosen (shih `rezultatet.md`).
 Koha ndjek nga afër numrin e nyjeve, sepse pjesën më të madhe të kohës e zë gjenerimi i
 lëvizjeve dhe vlerësimi i çdo nyjeje.
 
+**Shënim për reduktimin 99%.** Kjo vlerë vlen për këtë pozicion dhe nuk duhet përgjithësuar.
+Mbretëresha e zezë në d5 nuk mbrohet nga asgjë, kështu që njëra lëvizje (`Qxd5`) është shumë
+më e mirë se të gjitha të tjerat. Renditja MVV-LVA e shqyrton të parën, sepse është kapje e
+mbretëreshës. Pas saj, çdo lëvizje tjetër e rrënjës hidhet poshtë pas pak nyjeve. Për më tepër,
+i Bardhi ka vetëm 8 lëvizje të ligjshme (mbretëresha e lidhur), dhe pas `Qxd5` i Ziu ka vetëm 9.
+Prandaj Alpha-Beta vizitoi vetëm 523 nyje, më pak se vlerësimi √(b^d). Në pozicione ku asnjë
+lëvizje nuk është kaq dominuese, reduktimi pritet të jetë më i vogël. Për krahasim, në
+thellësinë 3 (ku pozicioni i detyrës jep 96.7% për të Bardhin dhe 94.9% për të Ziun), një matje
+e veçantë me të njëjtin kod dha:
+
+| Pozicioni (i Bardhi në radhë), thellësia 3 | MiniMax | Alpha-Beta | Reduktimi |
+|:--|--:|--:|--:|
+| Hapja italiane: `r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4` | 31,506 | 1,845 | 94.1% |
+| Pas `1... Qxd4`: `8/5pk1/6p1/8/3q4/5Q2/5PK1/8 w - - 0 2` | 18,507 | 1,634 | 91.2% |
+
+Këto dy rreshta nuk gjenerohen nga `main.py`. Numri i nyjeve është determinist, prandaj
+del i njëjtë në çdo ekzekutim.
+
 ## Përfundimi
 
 Rezultatet eksperimentale vërtetojnë se Alpha-Beta Pruning:
 
-- **redukton numrin e nyjeve:** rreth 99% më pak nyje në thellësinë 4 (109,986 → 523 për
+- **redukton numrin e nyjeve:** rreth 99% më pak nyje në thellësinë 4 në pozicionin e detyrës (109,986 → 523 për
   të Bardhin, 289,748 → 2,860 për të Ziun), dhe përfitimi rritet me thellësinë;
 - **ruan rezultatin optimal:** vlera, lëvizja më e mirë dhe variacioni kryesor janë identikë
   me MiniMax në çdo test. Këtë e kontrollon automatikisht `main.py`,
